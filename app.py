@@ -63,9 +63,38 @@ def preprocess(img):
         canvas = np.roll(canvas, (int(round(14 - cy)), int(round(14 - cx))), axis=(0, 1))
     return canvas
 
-uploaded = st.file_uploader('Upload a digit image', type=['png', 'jpg', 'jpeg'])
-if uploaded:
-    arr = preprocess(Image.open(uploaded))
+tab_draw, tab_upload = st.tabs(['Draw a digit', 'Upload a photo'])
+
+img = None
+with tab_draw:
+    st.write('Draw one digit (0-9) with your mouse or finger, then press Predict.')
+    try:
+        from streamlit_drawable_canvas import st_canvas
+        canvas = st_canvas(
+            fill_color='rgba(255, 255, 255, 0)',
+            stroke_width=18,
+            stroke_color='#FFFFFF',
+            background_color='#000000',
+            width=280,
+            height=280,
+            drawing_mode='freedraw',
+            key='digit_canvas',
+        )
+        if st.button('Predict my digit'):
+            if canvas.image_data is not None and canvas.image_data[:, :, :3].max() > 0:
+                img = Image.fromarray(canvas.image_data[:, :, :3].astype(np.uint8))
+            else:
+                st.warning('Please draw a digit first.')
+    except ImportError:
+        st.info('Drawing canvas is loading. Please use the Upload tab for now.')
+
+with tab_upload:
+    uploaded = st.file_uploader('Upload a digit image', type=['png', 'jpg', 'jpeg'])
+    if uploaded:
+        img = Image.open(uploaded)
+
+if img is not None:
+    arr = preprocess(img)
     st.image((arr * 255).astype(np.uint8), caption='Processed 28x28 input', width=140)
     x = arr.reshape(1, 784)
     for name, fname in MODELS.items():
