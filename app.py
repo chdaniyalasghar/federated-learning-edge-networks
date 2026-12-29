@@ -63,6 +63,45 @@ def preprocess(img):
         canvas = np.roll(canvas, (int(round(14 - cy)), int(round(14 - cx))), axis=(0, 1))
     return canvas
 
+def render_canvas(canvas, size=280):
+    # The canvas image_data is unreliable on some phones, so redraw the
+    # strokes ourselves from the canvas path data.
+    from PIL import ImageDraw
+    img = Image.new('RGB', (size, size), (0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    drew = False
+    try:
+        objects = (canvas.json_data or {}).get('objects', [])
+    except Exception:
+        objects = []
+    for obj in objects:
+        width = int(obj.get('strokeWidth', 18))
+        prev = None
+        for cmd in obj.get('path', []):
+            if not cmd:
+                continue
+            op, pts = cmd[0], cmd[1:]
+            if op == 'M' and len(pts) >= 2:
+                prev = (pts[0], pts[1])
+            elif op in ('L', 'Q', 'C') and len(pts) >= 2:
+                point = (pts[-2], pts[-1])
+                if prev is not None:
+                    draw.line([prev, point], fill=(255, 255, 255), width=width)
+                    r = width / 2
+                    draw.ellipse([point[0] - r, point[1] - r,
+                                  point[0] + r, point[1] + r], fill=(255, 255, 255))
+                    drew = True
+                prev = point
+    if drew:
+        return img
+    try:
+        data = canvas.image_data
+    except Exception:
+        data = None
+    if data is not None and data[:, :, :3].max() > 0:
+        return Image.fromarray(data[:, :, :3].astype(np.uint8))
+    return None
+
 tab_draw, tab_upload = st.tabs(['Draw a digit', 'Upload a photo'])
 
 img = None
@@ -88,13 +127,8 @@ with tab_draw:
             st.session_state.canvas_round += 1
             st.rerun()
         if predict_clicked:
-            try:
-                data = canvas.image_data
-            except Exception:
-                data = None
-            if data is not None and data[:, :, :3].max() > 0:
-                img = Image.fromarray(data[:, :, :3].astype(np.uint8))
-            else:
+            img = render_canvas(canvas)
+            if img is None:
                 st.warning('Please draw a digit first, then press Predict.')
     except ImportError:
         st.info('Drawing canvas is loading. Please use the Upload tab for now.')
