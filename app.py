@@ -70,6 +70,8 @@ with tab_draw:
     st.write('Draw one digit (0-9) with your mouse or finger, then press Predict.')
     try:
         from streamlit_drawable_canvas import st_canvas
+        if 'canvas_round' not in st.session_state:
+            st.session_state.canvas_round = 0
         canvas = st_canvas(
             fill_color='rgba(255, 255, 255, 0)',
             stroke_width=18,
@@ -78,9 +80,14 @@ with tab_draw:
             width=280,
             height=280,
             drawing_mode='freedraw',
-            key='digit_canvas',
+            key=f"digit_canvas_{st.session_state.canvas_round}",
         )
-        if st.button('Predict my digit'):
+        col_predict, col_clear = st.columns(2)
+        predict_clicked = col_predict.button('Predict my digit')
+        if col_clear.button('Clear / Draw new digit'):
+            st.session_state.canvas_round += 1
+            st.rerun()
+        if predict_clicked:
             try:
                 data = canvas.image_data
             except Exception:
