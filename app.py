@@ -81,10 +81,14 @@ with tab_draw:
             key='digit_canvas',
         )
         if st.button('Predict my digit'):
-            if canvas.image_data is not None and canvas.image_data[:, :, :3].max() > 0:
-                img = Image.fromarray(canvas.image_data[:, :, :3].astype(np.uint8))
+            try:
+                data = canvas.image_data
+            except Exception:
+                data = None
+            if data is not None and data[:, :, :3].max() > 0:
+                img = Image.fromarray(data[:, :, :3].astype(np.uint8))
             else:
-                st.warning('Please draw a digit first.')
+                st.warning('Please draw a digit first, then press Predict.')
     except ImportError:
         st.info('Drawing canvas is loading. Please use the Upload tab for now.')
 
